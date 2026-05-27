@@ -2,7 +2,7 @@
 
 A production-oriented backend system built using Django, Celery, Redis, and PostgreSQL to handle asynchronous task execution, retry orchestration, transactional consistency, and execution auditability.
 
-This project focuses on backend reliability patterns commonly used in distributed processing systems, including retry handling, row-level locking, execution tracking, and failure recovery.
+This project demonstrates backend reliability patterns commonly used in async processing systems, including retry handling, row-level locking, execution tracking, and failure recovery.
 
 ---
 
@@ -68,7 +68,7 @@ PENDING --> RUNNING --> SUCCESS
 # Execution Workflow
 
 1. Client creates a task through the REST API.
-2. Task is persisted in PostgreSQL with `PENDING` status.
+2. Task is stored in PostgreSQL with `PENDING` status.
 3. Celery worker consumes the job from Redis queue.
 4. Worker creates a `JobExecution` entry for the execution attempt.
 5. Task status changes to `RUNNING`.
@@ -185,6 +185,52 @@ GET /api/tasks/{id}/jobs/
 
 ---
 
+# Project Structure
+
+```text
+task-management-backend/
+│
+├── base/
+│   ├── __init__.py
+│   ├── admin.py
+│   ├── asgi.py
+│   ├── celery.py
+│   ├── settings.py
+│   ├── urls.py
+│   └── wsgi.py
+│
+├── jobs/
+│   ├── __init__.py
+│   ├── admin.py
+│   ├── apps.py
+│   ├── models.py
+│   ├── serializers.py
+│   ├── tasks.py
+│   ├── tests.py
+│   ├── urls.py
+│   └── views.py
+│
+├── tasks/
+│   ├── __init__.py
+│   ├── admin.py
+│   ├── apps.py
+│   ├── models.py
+│   ├── serializers.py
+│   ├── tests.py
+│   ├── urls.py
+│   └── views.py
+│
+├── .gitignore
+├── docker-compose.yml
+├── main.py
+├── manage.py
+├── pyproject.toml
+├── uv.lock
+└── README.md
+```
+
+---
+
 # Local Development Setup
 
 ## Prerequisites
@@ -202,7 +248,23 @@ docker compose up --build
 
 ---
 
-## Services
+# Running Migrations
+
+```bash
+docker compose exec web python manage.py migrate
+```
+
+---
+
+# Create Superuser
+
+```bash
+docker compose exec web python manage.py createsuperuser
+```
+
+---
+
+# Services
 
 | Service | Description |
 |---|---|
@@ -223,26 +285,6 @@ POSTGRES_USER=postgres
 POSTGRES_PASSWORD=postgres
 
 REDIS_URL=redis://redis:6379/0
-```
-
----
-
-# Project Structure
-
-```text
-task-management-backend/
-│
-├── apps/
-│   ├── tasks/
-│   ├── executions/
-│   ├── api/
-│   └── services/
-│
-├── config/
-├── docker/
-├── requirements/
-├── docker-compose.yml
-└── manage.py
 ```
 
 ---
