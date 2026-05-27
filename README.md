@@ -1,30 +1,279 @@
-# task-management-backend
-# Scalable Task & Job Management Backend
+# Async Task Execution Engine
 
-## Overview
-A backend system built with Django and Celery to handle asynchronous task execution with retry support, transactional consistency, and execution auditability.
+A production-oriented backend system built using Django, Celery, Redis, and PostgreSQL to handle asynchronous task execution, retry orchestration, transactional consistency, and execution auditability.
 
-## Architecture
-- Django REST API for synchronous operations
-- Celery + Redis for background processing
-- PostgreSQL for persistence
+This project focuses on backend reliability patterns commonly used in distributed processing systems, including retry handling, row-level locking, execution tracking, and failure recovery.
 
-## Key Design Decisions
-- Tasks represent final execution state
-- JobExecution tracks individual async attempts
-- Row-level locking prevents concurrent updates
-- Retries handled via Celery with backoff
+---
 
-## Failure Handling
-- Transient failures retried automatically
-- Task marked FAILED only after retries exhausted
-- All attempts recorded for debugging and audits
+# Core Features
 
-## APIs
-- POST /api/tasks/
-- GET /api/tasks/
-- GET /api/tasks/{id}/
-- GET /api/tasks/{id}/jobs/
+- Asynchronous task execution using Celery workers
+- Redis-backed distributed job queue
+- Execution audit trail with retry history
+- Row-level locking for transactional consistency
+- Retry orchestration with exponential backoff
+- Failure recovery and retry exhaustion handling
+- REST APIs for task management and execution monitoring
+- Dockerized local development environment
 
-## Tech Stack
-Python, Django, Django REST Framework, PostgreSQL, Celery, Redis, Docker
+---
+
+# System Architecture
+
+```text
+                +----------------------+
+                |      API Client      |
+                +----------+-----------+
+                           |
+                           v
+                +----------------------+
+                |    Django REST API   |
+                +----------+-----------+
+                           |
+          +----------------+----------------+
+          |                                 |
+          v                                 v
++-------------------+          +----------------------+
+|   PostgreSQL DB   |          |     Redis Queue      |
+|  Tasks + Jobs     |          +-----------+----------+
++-------------------+                      |
+                                           v
+                               +----------------------+
+                               |    Celery Workers    |
+                               +-----------+----------+
+                                           |
+                                           v
+                               +----------------------+
+                               |   JobExecution Logs  |
+                               +----------------------+
+```
+
+---
+
+# Task Execution Lifecycle
+
+```text
+PENDING --> RUNNING --> SUCCESS
+                |
+                v
+              RETRY
+                |
+                v
+              FAILED
+```
+
+---
+
+# Execution Workflow
+
+1. Client creates a task through the REST API.
+2. Task is persisted in PostgreSQL with `PENDING` status.
+3. Celery worker consumes the job from Redis queue.
+4. Worker creates a `JobExecution` entry for the execution attempt.
+5. Task status changes to `RUNNING`.
+6. Failures trigger automatic retries using exponential backoff.
+7. Every retry attempt creates a separate execution record.
+8. Task is marked `SUCCESS` or `FAILED` after execution completion.
+
+---
+
+# Key Design Decisions
+
+## Separation of Task and JobExecution
+
+The system separates:
+- `Task` -> Represents the final business state
+- `JobExecution` -> Represents every async execution attempt
+
+This design provides:
+- Full retry auditability
+- Failure diagnostics
+- Historical execution tracking
+- Easier debugging and observability
+
+---
+
+## Row-Level Locking
+
+PostgreSQL row-level locking is used to prevent concurrent worker updates on the same task.
+
+This avoids:
+- Duplicate execution
+- Race conditions
+- Inconsistent task states
+
+Transactional consistency is maintained during async state transitions.
+
+---
+
+## Retry Handling
+
+Transient failures are automatically retried using Celery retry mechanisms with exponential backoff.
+
+Retry strategy:
+- Retry only recoverable failures
+- Track all retry attempts
+- Mark task `FAILED` only after retry exhaustion
+
+---
+
+# API Endpoints
+
+## Create Task
+
+```http
+POST /api/tasks/
+```
+
+### Request
+
+```json
+{
+  "name": "Generate Report",
+  "payload": {
+    "report_type": "monthly"
+  }
+}
+```
+
+### Response
+
+```json
+{
+  "id": 1,
+  "status": "PENDING"
+}
+```
+
+---
+
+## List Tasks
+
+```http
+GET /api/tasks/
+```
+
+---
+
+## Retrieve Task
+
+```http
+GET /api/tasks/{id}/
+```
+
+---
+
+## Retrieve Job Executions
+
+```http
+GET /api/tasks/{id}/jobs/
+```
+
+---
+
+# Tech Stack
+
+| Component | Technology |
+|---|---|
+| Backend Framework | Django, Django REST Framework |
+| Async Processing | Celery |
+| Queue Broker | Redis |
+| Database | PostgreSQL |
+| Containerization | Docker, Docker Compose |
+| Language | Python |
+
+---
+
+# Local Development Setup
+
+## Prerequisites
+
+- Docker
+- Docker Compose
+
+---
+
+## Start Services
+
+```bash
+docker compose up --build
+```
+
+---
+
+## Services
+
+| Service | Description |
+|---|---|
+| web | Django API server |
+| postgres | PostgreSQL database |
+| redis | Redis message broker |
+| celery-worker | Background task workers |
+
+---
+
+# Example Environment Variables
+
+```env
+DEBUG=True
+
+POSTGRES_DB=taskdb
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+
+REDIS_URL=redis://redis:6379/0
+```
+
+---
+
+# Project Structure
+
+```text
+task-management-backend/
+│
+├── apps/
+│   ├── tasks/
+│   ├── executions/
+│   ├── api/
+│   └── services/
+│
+├── config/
+├── docker/
+├── requirements/
+├── docker-compose.yml
+└── manage.py
+```
+
+---
+
+# Reliability Patterns Implemented
+
+- Retry orchestration
+- Transactional consistency
+- Execution audit trails
+- Failure recovery
+- Async job queues
+- Row-level locking
+- Queue-based worker processing
+
+---
+
+# Future Improvements
+
+- OpenAPI / Swagger documentation
+- Prometheus metrics integration
+- Distributed tracing
+- Dead-letter queues
+- Worker autoscaling
+- Kubernetes deployment
+- GitHub Actions CI pipeline
+
+---
+
+# Author
+
+Kadam Thirumalesh
+
+GitHub:
+https://github.com/kadamthiru
